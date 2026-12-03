@@ -196,6 +196,16 @@ jobs:
       # Step 5: Switch JAVA_HOME to the detected JDK version
       # (No actions/setup-java needed — all JDKs are in the Docker image.)
       # ---------------------------------------------------------------------
+      # JDK 21 is NOT in the Docker image (only 8/11/17), so install it here.
+      # Projects that compile with Java 21 (e.g. Capacitor 7 / AGP 8.7) cannot
+      # build on JDK 17 ("invalid source release: 21").
+      - name: Install JDK 21 (not present in image)
+        if: steps.toolchain.outputs.jdk_version == '21'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
       - name: Switch JAVA_HOME to detected version
         run: |
           JDK_VER="${{ steps.toolchain.outputs.jdk_version }}"
@@ -203,7 +213,7 @@ jobs:
             8)  NEW_JH=/usr/lib/jvm/java-8-openjdk-amd64 ;;
             11) NEW_JH=/usr/lib/jvm/java-11-openjdk-amd64 ;;
             17) NEW_JH=/usr/lib/jvm/java-17-openjdk-amd64 ;;
-            21) NEW_JH=/usr/lib/jvm/java-17-openjdk-amd64 ;;  # fallback (no JDK 21 in image yet)
+            21) NEW_JH="${JAVA_HOME_21_X64:-$JAVA_HOME}" ;;  # installed by setup-java above
             *)  echo "Unknown JDK version: $JDK_VER — defaulting to JDK 17"
                 NEW_JH=/usr/lib/jvm/java-17-openjdk-amd64 ;;
           esac
