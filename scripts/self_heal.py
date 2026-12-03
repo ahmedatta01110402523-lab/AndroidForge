@@ -333,8 +333,9 @@ def heal_android_manifest_package(root: Path, fixes: list[dict], warnings: list[
     if not app_gradle:
         return
 
-    # Look for namespace= first (modern AGP)
-    ns_match = re.search(r'namespace\s*=\s*["\']([^"\']+)["\']', app_gradle)
+    # Look for namespace first (modern AGP). Groovy DSL allows both
+    # `namespace "x"` and `namespace = "x"`; Kotlin DSL uses `namespace = "x"`.
+    ns_match = re.search(r'namespace\s*=?\s*["\']([^"\']+)["\']', app_gradle)
     if ns_match:
         return  # namespace is set, no need to patch manifest
 
@@ -345,6 +346,10 @@ def heal_android_manifest_package(root: Path, fixes: list[dict], warnings: list[
     application_id = appid_match.group(1)
 
     for manifest in manifests:
+        # Never touch third-party library manifests (e.g. Capacitor plugins in
+        # node_modules) or generated build output: they have their own namespace.
+        if any(part in ("node_modules", "build", ".gradle") for part in manifest.parts):
+            continue
         content = read_file(manifest)
         if "package=" in content or 'package =' in content:
             continue  # already has package attribute
